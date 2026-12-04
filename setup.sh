@@ -7,6 +7,9 @@ B="$(printf '\033[1;34m')"
 C="$(printf '\033[1;36m')"
 W="$(printf '\033[1;37m')"
 
+# Workaround for proot ptrace/seccomp issues (e.g. Termux on BlueStacks)
+export PROOT_NO_SECCOMP=1
+
 CURR_DIR=$(realpath "$(dirname "$BASH_SOURCE")")
 if [[ -d "$PREFIX/var/lib/proot-distro/installed-rootfs/ubuntu" ]]; then
 	UBUNTU_DIR="$PREFIX/var/lib/proot-distro/installed-rootfs/ubuntu"
@@ -108,9 +111,17 @@ permission() {
 
 	setup_vnc
 	[ -f /etc/timezone ] && cp -f /etc/timezone "$UBUNTU_DIR/etc/timezone" || true
+
+	# Launcher: sets the proot workaround every time you type `ubuntu`
 	echo "#!$PREFIX/bin/sh" > $PREFIX/bin/ubuntu
+	echo "export PROOT_NO_SECCOMP=1" >> $PREFIX/bin/ubuntu
 	echo "exec proot-distro login ubuntu" >> $PREFIX/bin/ubuntu
 	chmod +x "$PREFIX/bin/ubuntu"
+
+	# Persist for manual `proot-distro login` runs (guarded against duplicates)
+	grep -q 'PROOT_NO_SECCOMP' "$HOME/.bashrc" 2>/dev/null || \
+		echo 'export PROOT_NO_SECCOMP=1' >> "$HOME/.bashrc"
+
 	termux-reload-settings
 
 	echo -e "\n${R} [${W}-${R}]${C} Running user configuration script (user.sh)..."${W}
